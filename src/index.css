@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Archivo Black", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-pantau-lime: #DFFF00;
+  --color-pantau-orange: #FF5A36;
+  --color-pantau-lavender: #A78BFA;
+  --color-pantau-paper: #F5F0E8;
+  --color-pantau-ink: #111111;
+  --color-pantau-surface-dark: #202020;
+}
+
+:root {
+  --bg: #F5F0E8;
+  --surface: #FFFFFF;
+  --ink: #111111;
+  --border: #111111;
+  --shadow-color: #111111;
+}
+
+.dark {
+  --bg: #111111;
+  --surface: #202020;
+  --ink: #FFFFFF;
+  --border: #FFFFFF;
+  --shadow-color: #DFFF00;
+}
+
+html, body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Neo-Brutalism core tactile primitives */
+.nb-card {
+  border: 3px solid var(--border);
+  box-shadow: 5px 5px 0px var(--shadow-color);
+}
+
+.nb-card-sm {
+  border: 3px solid var(--border);
+  box-shadow: 3px 3px 0px var(--shadow-color);
+}
+
+.nb-card-flat {
+  border: 3px solid var(--border);
+}
+
+.nb-btn {
+  border: 3px solid #111111;
+  box-shadow: 4px 4px 0px #111111;
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 110ms cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+
+.dark .nb-btn {
+  box-shadow: 4px 4px 0px rgba(223, 255, 0, 0.65);
+}
+
+.nb-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #111111;
+}
+
+.dark .nb-btn:hover:not(:disabled) {
+  box-shadow: 5px 5px 0px #DFFF00;
+}
+
+.nb-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.dark .nb-btn:active:not(:disabled) {
+  box-shadow: 1px 1px 0px #DFFF00;
+}
+
+.nb-btn:disabled {
+  background-color: #E5E0D5 !important;
+  color: rgba(17, 17, 17, 0.45) !important;
+  box-shadow: 2px 2px 0px #111111 !important;
+  cursor: not-allowed;
+}
+
+.nb-input {
+  border: 3px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  transition: box-shadow 120ms ease;
+}
+
+.nb-input:focus {
+  outline: none;
+  box-shadow: 3px 3px 0px var(--shadow-color);
+}
+
+/* Override Leaflet controls to match Neo-Brutalism */
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  background: #e5e0d5;
+  z-index: 1;
+}
+
+.dark .leaflet-container {
+  background: #1a1a1a;
+}
+
+.leaflet-control-attribution {
+  font-family: var(--font-mono) !important;
+  font-size: 9px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #111111 !important;
+  border-top: 2px solid #111111;
+  border-left: 2px solid #111111;
+}
+
+.pantau-marker-wrap {
+  background: transparent;
+  border: none;
+}
+
+@keyframes pantau-ping {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.pantau-pulse-ring {
+  animation: pantau-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pantau-pulse-ring {
+    animation: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}

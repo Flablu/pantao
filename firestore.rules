@@ -1,0 +1,415 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Primitives & Hardened Helpers
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 24 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 160 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidLat(lat) {
+      return lat is number && lat >= -90 && lat <= 90;
+    }
+
+    function isValidLng(lng) {
+      return lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function hasActiveGrant(deviceId) {
+      let grantPath = /databases/$(database)/documents/devices/$(deviceId)/grants/$(request.auth.uid);
+      return isSignedIn()
+        && exists(grantPath)
+        && get(grantPath).data.enabled == true
+        && get(grantPath).data.status == 'ACTIVE'
+        && (get(grantPath).data.expiresAt == 0 || get(grantPath).data.expiresAt > request.time.toMillis());
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'trackingProfile', 'intervalSeconds', 'retentionDays', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'trackingProfile', 'intervalSeconds', 'retentionDays', 'language', 'theme', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && isValidEmail(data.email)
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.trackingProfile in ['HIGH_ACCURACY', 'BALANCED', 'BATTERY_SAVER']
+        && data.intervalSeconds is number && data.intervalSeconds >= 5 && data.intervalSeconds <= 300
+        && data.retentionDays is number && data.retentionDays >= 0 && data.retentionDays <= 365
+        && (!('language' in data) || data.language in ['id', 'en'])
+        && (!('theme' in data) || data.theme in ['light', 'dark'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrackedDevice(data) {
+      return data.keys().hasAll(['deviceId', 'ownerId', 'ownerDisplayName', 'deviceName', 'status', 'hasFix', 'isOnline', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'deviceId', 'ownerId', 'ownerDisplayName', 'deviceName', 'status', 'hasFix',
+          'lat', 'lng', 'accuracy', 'altitude', 'speed', 'heading', 'battery',
+          'isCharging', 'provider', 'movementState', 'isOnline', 'lastUpdateAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.deviceId)
+        && isValidId(data.ownerId)
+        && data.ownerDisplayName is string && data.ownerDisplayName.size() >= 1 && data.ownerDisplayName.size() <= 80
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80
+        && data.status in ['ACTIVE', 'PAUSED', 'OFFLINE']
+        && data.hasFix is bool
+        && data.isOnline is bool
+        && (!('lat' in data) || isValidLat(data.lat))
+        && (!('lng' in data) || isValidLng(data.lng))
+        && (!('accuracy' in data) || (data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100000))
+        && (!('altitude' in data) || (data.altitude is number && data.altitude >= -500 && data.altitude <= 20000))
+        && (!('speed' in data) || (data.speed is number && data.speed >= 0 && data.speed <= 500))
+        && (!('heading' in data) || (data.heading is number && data.heading >= 0 && data.heading <= 360))
+        && (!('battery' in data) || (data.battery is number && data.battery >= 0 && data.battery <= 100))
+        && (!('isCharging' in data) || data.isCharging is bool)
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 32))
+        && (!('movementState' in data) || data.movementState in ['MOVING', 'STATIONARY', 'UNKNOWN'])
+        && (!('lastUpdateAt' in data) || (data.lastUpdateAt is number && data.lastUpdateAt >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocationGrant(data) {
+      return data.keys().hasAll(['deviceId', 'ownerId', 'recipientUid', 'recipientEmail', 'enabled', 'status', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['deviceId', 'ownerId', 'recipientUid', 'recipientEmail', 'recipientName', 'label', 'enabled', 'status', 'expiresAt', 'inviteCode', 'createdAt', 'updatedAt'])
+        && isValidId(data.deviceId)
+        && isValidId(data.ownerId)
+        && isValidId(data.recipientUid)
+        && isValidEmail(data.recipientEmail)
+        && (!('recipientName' in data) || (data.recipientName is string && data.recipientName.size() <= 80))
+        && (!('label' in data) || (data.label is string && data.label.size() <= 60))
+        && (!('inviteCode' in data) || isValidInviteCode(data.inviteCode))
+        && data.enabled is bool
+        && data.status in ['ACTIVE', 'REVOKED']
+        && data.expiresAt is number && data.expiresAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryPoint(data) {
+      return data.keys().hasAll(['ownerId', 'deviceId', 'lat', 'lng', 'accuracy', 'speed', 'movementState', 'recordedAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'deviceId', 'lat', 'lng', 'accuracy', 'altitude', 'speed', 'heading', 'battery', 'provider', 'movementState', 'recordedAt', 'createdAt'])
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && isValidId(data.deviceId)
+        && isValidLat(data.lat)
+        && isValidLng(data.lng)
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100000
+        && (!('altitude' in data) || (data.altitude is number && data.altitude >= -500 && data.altitude <= 20000))
+        && data.speed is number && data.speed >= 0 && data.speed <= 500
+        && (!('heading' in data) || (data.heading is number && data.heading >= 0 && data.heading <= 360))
+        && (!('battery' in data) || (data.battery is number && data.battery >= 0 && data.battery <= 100))
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 32))
+        && data.movementState in ['MOVING', 'STATIONARY', 'UNKNOWN']
+        && data.recordedAt is number && data.recordedAt >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGeofenceZone(data) {
+      return data.keys().hasAll(['ownerId', 'deviceId', 'name', 'lat', 'lng', 'radiusMeters', 'enabled', 'notifyEnter', 'notifyExit', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'deviceId', 'name', 'lat', 'lng', 'radiusMeters', 'enabled', 'notifyEnter', 'notifyExit', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && isValidId(data.deviceId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && isValidLat(data.lat)
+        && isValidLng(data.lng)
+        && data.radiusMeters is number && data.radiusMeters >= 25 && data.radiusMeters <= 50000
+        && data.enabled is bool
+        && data.notifyEnter is bool
+        && data.notifyExit is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll(['code', 'ownerId', 'ownerDisplayName', 'deviceId', 'deviceName', 'invitedEmail', 'status', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'ownerId', 'ownerDisplayName', 'deviceId', 'deviceName', 'invitedEmail', 'label', 'status', 'recipientUid', 'expiresAt', 'createdAt', 'updatedAt'])
+        && isValidInviteCode(data.code)
+        && isValidId(data.ownerId)
+        && data.ownerDisplayName is string && data.ownerDisplayName.size() >= 1 && data.ownerDisplayName.size() <= 80
+        && isValidId(data.deviceId)
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80
+        && isValidEmail(data.invitedEmail)
+        && (!('label' in data) || (data.label is string && data.label.size() <= 60))
+        && data.status in ['PENDING', 'ACCEPTED', 'REVOKED']
+        && (!('recipientUid' in data) || isValidId(data.recipientUid))
+        && data.expiresAt is number && data.expiresAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedDeviceRef(data) {
+      return data.keys().hasAll(['deviceId', 'ownerId', 'ownerDisplayName', 'deviceName', 'recipientUid', 'inviteCode', 'expiresAt', 'createdAt'])
+        && data.keys().hasOnly(['deviceId', 'ownerId', 'ownerDisplayName', 'deviceName', 'recipientUid', 'inviteCode', 'expiresAt', 'createdAt'])
+        && isValidId(data.deviceId)
+        && isValidId(data.ownerId)
+        && data.ownerDisplayName is string && data.ownerDisplayName.size() >= 1 && data.ownerDisplayName.size() <= 80
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80
+        && isValidId(data.recipientUid)
+        && isValidInviteCode(data.inviteCode)
+        && data.expiresAt is number && data.expiresAt >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // 1. /users/{userId} — Strict PII Isolation
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'trackingProfile', 'intervalSeconds',
+          'retentionDays', 'language', 'theme', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    // ---------------------------------------------------------
+    // 2. /devices/{deviceId} — Owner + Authorized Recipient Master Gate
+    // ---------------------------------------------------------
+    match /devices/{deviceId} {
+      allow get: if isValidId(deviceId) && isSignedIn() && (
+        deviceId == ('dev_' + request.auth.uid) ||
+        (resource != null && (existing().ownerId == request.auth.uid || hasActiveGrant(deviceId)))
+      );
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(deviceId)
+        && isValidTrackedDevice(incoming())
+        && incoming().deviceId == deviceId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(deviceId)
+        && isValidTrackedDevice(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().deviceId == existing().deviceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerDisplayName', 'deviceName', 'status', 'hasFix', 'lat', 'lng',
+          'accuracy', 'altitude', 'speed', 'heading', 'battery', 'isCharging',
+          'provider', 'movementState', 'isOnline', 'lastUpdateAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(deviceId) && isSignedIn() && existing().ownerId == request.auth.uid;
+
+      // -------------------------------------------------------
+      // 2a. /devices/{deviceId}/grants/{recipientUid}
+      // -------------------------------------------------------
+      match /grants/{recipientUid} {
+        function parentDevice() {
+          return get(/databases/$(database)/documents/devices/$(deviceId)).data;
+        }
+
+        function inviteMatchesGrant(code) {
+          let inv = get(/databases/$(database)/documents/invitations/$(code)).data;
+          return inv.ownerId == incoming().ownerId
+            && inv.deviceId == deviceId
+            && inv.invitedEmail == request.auth.token.email
+            && inv.status == 'PENDING'
+            && (inv.expiresAt == 0 || inv.expiresAt > request.time.toMillis());
+        }
+
+        allow get: if isValidId(deviceId) && isValidId(recipientUid) && isSignedIn() && (
+          recipientUid == request.auth.uid ||
+          deviceId == ('dev_' + request.auth.uid) ||
+          (exists(/databases/$(database)/documents/devices/$(deviceId)) && parentDevice().ownerId == request.auth.uid)
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid || existing().recipientUid == request.auth.uid
+        );
+        allow create: if isVerified() && isValidId(deviceId) && isValidId(recipientUid)
+          && isValidLocationGrant(incoming())
+          && incoming().deviceId == deviceId
+          && incoming().recipientUid == recipientUid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (parentDevice().ownerId == request.auth.uid && incoming().ownerId == request.auth.uid) ||
+            (
+              recipientUid == request.auth.uid
+              && incoming().recipientEmail == request.auth.token.email
+              && incoming().status == 'ACTIVE'
+              && incoming().enabled == true
+              && ('inviteCode' in incoming())
+              && inviteMatchesGrant(incoming().inviteCode)
+              && getAfter(/databases/$(database)/documents/invitations/$(incoming().inviteCode)).data.status == 'ACCEPTED'
+            )
+          );
+        allow update: if isVerified() && isValidId(deviceId) && isValidId(recipientUid)
+          && isValidLocationGrant(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().deviceId == existing().deviceId
+          && incoming().recipientUid == existing().recipientUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'enabled', 'status', 'label', 'expiresAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(deviceId) && isValidId(recipientUid) && isSignedIn() && (
+          existing().ownerId == request.auth.uid || existing().recipientUid == request.auth.uid
+        );
+      }
+
+      // -------------------------------------------------------
+      // 2b. /devices/{deviceId}/history/{pointId}
+      // -------------------------------------------------------
+      match /history/{pointId} {
+        allow get: if isValidId(deviceId) && isValidId(pointId) && isSignedIn() && (
+          deviceId == ('dev_' + request.auth.uid) ||
+          (resource != null && existing().ownerId == request.auth.uid)
+        );
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow create: if isVerified() && isValidId(deviceId) && isValidId(pointId)
+          && isValidHistoryPoint(incoming())
+          && incoming().deviceId == deviceId
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(deviceId) && isValidId(pointId) && isSignedIn()
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -------------------------------------------------------
+      // 2c. /devices/{deviceId}/geofences/{zoneId}
+      // -------------------------------------------------------
+      match /geofences/{zoneId} {
+        allow get: if isValidId(deviceId) && isValidId(zoneId) && isSignedIn() && (
+          deviceId == ('dev_' + request.auth.uid) ||
+          (resource != null && existing().ownerId == request.auth.uid)
+        );
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow create: if isVerified() && isValidId(deviceId) && isValidId(zoneId)
+          && isValidGeofenceZone(incoming())
+          && incoming().deviceId == deviceId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == request.auth.uid;
+        allow update: if isVerified() && isValidId(deviceId) && isValidId(zoneId)
+          && isValidGeofenceZone(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().deviceId == existing().deviceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'lat', 'lng', 'radiusMeters', 'enabled', 'notifyEnter', 'notifyExit', 'updatedAt'
+          ]);
+        allow delete: if isValidId(deviceId) && isValidId(zoneId) && isSignedIn()
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 3. /invitations/{inviteCode} — Private Single-Recipient Invites
+    // ---------------------------------------------------------
+    match /invitations/{inviteCode} {
+      allow get: if isValidInviteCode(inviteCode) && isVerified() && resource != null && (
+        existing().ownerId == request.auth.uid ||
+        existing().invitedEmail == request.auth.token.email
+      );
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidInviteCode(inviteCode)
+        && isValidInvitation(incoming())
+        && incoming().code == inviteCode
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && get(/databases/$(database)/documents/devices/$(incoming().deviceId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified() && isValidInviteCode(inviteCode)
+        && isValidInvitation(incoming())
+        && existing().status == 'PENDING'
+        && incoming().code == existing().code
+        && incoming().ownerId == existing().ownerId
+        && incoming().deviceId == existing().deviceId
+        && incoming().invitedEmail == existing().invitedEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().status == 'REVOKED'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().invitedEmail == request.auth.token.email
+            && (existing().expiresAt == 0 || existing().expiresAt > request.time.toMillis())
+            && incoming().status == 'ACCEPTED'
+            && incoming().recipientUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'recipientUid', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/devices/$(existing().deviceId)/grants/$(request.auth.uid))
+          )
+        );
+      allow delete: if isValidInviteCode(inviteCode) && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // 4. /sharedWithMe/{recipientUid}/items/{deviceId}
+    // ---------------------------------------------------------
+    match /sharedWithMe/{recipientUid}/items/{deviceId} {
+      allow get: if isValidId(recipientUid) && isValidId(deviceId) && isOwner(recipientUid);
+      allow list: if isSignedIn() && existing().recipientUid == request.auth.uid;
+      allow create: if isVerified() && isValidId(recipientUid) && isValidId(deviceId)
+        && isOwner(recipientUid)
+        && isValidSharedDeviceRef(incoming())
+        && incoming().recipientUid == request.auth.uid
+        && incoming().deviceId == deviceId
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/devices/$(deviceId)/grants/$(request.auth.uid)).data.enabled == true;
+      allow update: if false;
+      allow delete: if isValidId(recipientUid) && isValidId(deviceId) && isSignedIn() && (
+        request.auth.uid == recipientUid || existing().ownerId == request.auth.uid
+      );
+    }
+  }
+}

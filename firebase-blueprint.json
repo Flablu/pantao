@@ -1,0 +1,448 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and tracking preferences for Pantau.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "trackingProfile": {
+          "type": "string",
+          "enum": ["HIGH_ACCURACY", "BALANCED", "BATTERY_SAVER"]
+        },
+        "intervalSeconds": {
+          "type": "number"
+        },
+        "retentionDays": {
+          "type": "number"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["id", "en"]
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "trackingProfile", "intervalSeconds", "retentionDays", "createdAt", "updatedAt"]
+    },
+    "TrackedDevice": {
+      "title": "TrackedDevice",
+      "description": "Live GPS monitoring state for a user-owned device.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "PAUSED", "OFFLINE"]
+        },
+        "hasFix": {
+          "type": "boolean"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "altitude": {
+          "type": "number"
+        },
+        "speed": {
+          "type": "number"
+        },
+        "heading": {
+          "type": "number"
+        },
+        "battery": {
+          "type": "number"
+        },
+        "isCharging": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "movementState": {
+          "type": "string",
+          "enum": ["MOVING", "STATIONARY", "UNKNOWN"]
+        },
+        "isOnline": {
+          "type": "boolean"
+        },
+        "lastUpdateAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deviceId", "ownerId", "ownerDisplayName", "deviceName", "status", "hasFix", "isOnline", "createdAt", "updatedAt"]
+    },
+    "LocationGrant": {
+      "title": "LocationGrant",
+      "description": "Explicit authorization allowing a specific authenticated recipient to view a device's live location.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "recipientName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "REVOKED"]
+        },
+        "expiresAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deviceId", "ownerId", "recipientUid", "recipientEmail", "enabled", "status", "expiresAt", "createdAt", "updatedAt"]
+    },
+    "LocationHistoryPoint": {
+      "title": "LocationHistoryPoint",
+      "description": "Recorded historical GPS coordinate point for a user-owned device.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "altitude": {
+          "type": "number"
+        },
+        "speed": {
+          "type": "number"
+        },
+        "heading": {
+          "type": "number"
+        },
+        "battery": {
+          "type": "number"
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "movementState": {
+          "type": "string",
+          "enum": ["MOVING", "STATIONARY", "UNKNOWN"]
+        },
+        "recordedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "deviceId", "lat", "lng", "accuracy", "speed", "movementState", "recordedAt", "createdAt"]
+    },
+    "GeofenceZone": {
+      "title": "GeofenceZone",
+      "description": "User-defined circular geographical boundary for entry/exit monitoring.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "radiusMeters": {
+          "type": "number"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "notifyEnter": {
+          "type": "boolean"
+        },
+        "notifyExit": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "deviceId", "name", "lat", "lng", "radiusMeters", "enabled", "notifyEnter", "notifyExit", "createdAt", "updatedAt"]
+    },
+    "SharingInvitation": {
+      "title": "SharingInvitation",
+      "description": "Private, expiring, single-recipient invitation code to authorize location access.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "invitedEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "REVOKED"]
+        },
+        "recipientUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "expiresAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "ownerId", "ownerDisplayName", "deviceId", "deviceName", "invitedEmail", "status", "expiresAt", "createdAt", "updatedAt"]
+    },
+    "SharedDeviceRef": {
+      "title": "SharedDeviceRef",
+      "description": "Lightweight index entry allowing a recipient to list devices authorized for their account.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "expiresAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deviceId", "ownerId", "ownerDisplayName", "deviceName", "recipientUid", "inviteCode", "expiresAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and tracking preferences restricted to the owner."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/TrackedDevice" },
+      "description": "Live GPS telemetry state for an owner device; readable by owner and explicitly authorized recipients with an active non-expired grant."
+    },
+    "/devices/{deviceId}/grants/{recipientUid}": {
+      "schema": { "$ref": "#/entities/LocationGrant" },
+      "description": "Subcollection of explicit, revocable access grants for a device."
+    },
+    "/devices/{deviceId}/history/{pointId}": {
+      "schema": { "$ref": "#/entities/LocationHistoryPoint" },
+      "description": "Recorded historical GPS coordinate points restricted to the device owner."
+    },
+    "/devices/{deviceId}/geofences/{zoneId}": {
+      "schema": { "$ref": "#/entities/GeofenceZone" },
+      "description": "User-defined circular geofence boundaries restricted to the device owner."
+    },
+    "/invitations/{inviteCode}": {
+      "schema": { "$ref": "#/entities/SharingInvitation" },
+      "description": "Private single-recipient expiring location-sharing invitations."
+    },
+    "/sharedWithMe/{recipientUid}/items/{deviceId}": {
+      "schema": { "$ref": "#/entities/SharedDeviceRef" },
+      "description": "Index of devices shared with the recipient; actual live coordinates are guarded by the grant check on /devices/{deviceId}."
+    }
+  }
+}

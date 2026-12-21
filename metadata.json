@@ -1,0 +1,6 @@
+{
+  "name": "Pantau",
+  "description": "Pantau — Real-time GPS tracking, live map monitoring, location history, smart geofencing, and secure recipient location sharing.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
